@@ -15,8 +15,11 @@ import {
 } from "./web3";
 import { LAND_STATUS, transferState, isActive } from "./types";
 import type { Land, TransferRequest } from "./types";
+import { BrandLogo } from "./components/BrandLogo";
+import { HeroSection, ReadmeOverviewSections } from "./components/LandingSections";
 
 type Tab = "lands" | "transfers" | "register" | "verify" | "admin";
+type NavSection = "home" | "features" | "workflow" | "network" | "workspace";
 type Notice = { kind: "ok" | "err" | "info"; text: string } | null;
 type RunFn = (label: string, action: () => Promise<unknown>) => Promise<boolean>;
 
@@ -46,16 +49,34 @@ export default function App() {
   const [isRegistrar, setIsRegistrar] = useState(false);
   const [admin, setAdmin] = useState("");
   const [tab, setTab] = useState<Tab>("lands");
+  const [activeNav, setActiveNav] = useState<NavSection>("home");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [history, setHistory] = useState<string[]>([]);
 
   const signerRef = useRef<JsonRpcSigner | null>(null);
   const registryRef = useRef<Contract | null>(null);
   const accountRef = useRef("");
+  const workspaceRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     accountRef.current = account;
   }, [account]);
+
+  const scrollToWorkspace = useCallback((targetTab?: Tab) => {
+    if (targetTab) setTab(targetTab);
+    setActiveNav("workspace");
+    requestAnimationFrame(() => {
+      workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, []);
+
+  const scrollToSection = useCallback((section: NavSection) => {
+    setActiveNav(section);
+    const el = document.getElementById(section);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
 
   const connect = useCallback(async () => {
     if (!isConfigured()) {
@@ -186,6 +207,7 @@ export default function App() {
     (land) => land.owner.toLowerCase() === account.toLowerCase()
   );
   const activeTransfers = transfers.filter(isActive);
+  const disputedLands = lands.filter((land) => land.status === 2);
 
   async function handleSwitch() {
     setBusy(true);
@@ -200,337 +222,411 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">◈</span>
-          <div>
-            <h1>Land Registry</h1>
-            <p>Chain of title, secured by a private Ethereum network</p>
-          </div>
-        </div>
-        <div className="topbar-right">
-          <span className={`chip ${wrongChain ? "chip-bad" : "chip-ok"}`}>
-            chain {chainId ?? "—"}
-          </span>
-          {account ? (
-            <span className="chip account" title={account}>
-              {shortAddress(account)}
-              {isRegistrar ? " · registrar" : ""}
+    <div className="app-shell">
+      <header className="navbar">
+        <div className="container navbar-inner">
+          <a
+            href="#home"
+            className="brand-link"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection("home");
+            }}
+          >
+            <BrandLogo size={30} />
+            <span className="brand-name">
+              TerraLedger
+              <span className="brand-tag">PoA</span>
             </span>
-          ) : (
-            <button className="btn primary" onClick={connect} disabled={busy}>
-              {busy ? "Connecting…" : "Connect wallet"}
-            </button>
-          )}
-        </div>
-      </header>
+          </a>
 
-      {!isConfigured() && (
-        <div className="banner warn">
-          No contract address found. Run <code>npm run network:up</code> or deploy
-          with <code>npm run deploy:local</code>, then reload.
-        </div>
-      )}
-
-      {notice && (
-        <div className={`notice ${notice.kind}`} onClick={() => setNotice(null)}>
-          {notice.text}
-        </div>
-      )}
-
-      {!account ? (
-        <section className="connect-panel">
-          <h2>Connect your wallet</h2>
-          <p>
-            Connect MetaMask to the private network, then register, transfer and
-            verify land parcels directly on-chain.
-          </p>
-          <button className="btn primary" onClick={connect} disabled={busy || !isConfigured()}>
-            {busy ? "Connecting…" : "Connect wallet"}
-          </button>
-          <p className="muted small">
-            RPC {DEPLOYMENT.rpcUrl || "not configured"} · chain {DEPLOYMENT.chainId}
-          </p>
-        </section>
-      ) : wrongChain ? (
-        <section className="connect-panel">
-          <h2>Wrong network</h2>
-          <p>
-            Your wallet is on chain {chainId}. This registry lives on chain{" "}
-            {DEPLOYMENT.chainId}.
-          </p>
-          <button className="btn primary" onClick={handleSwitch} disabled={busy}>
-            Switch to chain {DEPLOYMENT.chainId}
-          </button>
-        </section>
-      ) : (
-        <main>
-          <section className="summary">
-            <div className="stat">
-              <span className="stat-value">{lands.length}</span>
-              <span className="stat-label">Registered parcels</span>
-            </div>
-            <div className="stat">
-              <span className="stat-value">{activeTransfers.length}</span>
-              <span className="stat-label">Pending transfers</span>
-            </div>
-            <div className="stat">
-              <span className="stat-value">{myLands.length}</span>
-              <span className="stat-label">Parcels you own</span>
-            </div>
-            <div className="stat">
-              <span className="stat-value small-value">
-                {admin ? shortAddress(admin) : "—"}
-              </span>
-              <span className="stat-label">Admin</span>
-            </div>
-          </section>
-
-          <nav className="tabs">
+          <nav className="nav-pill" aria-label="Primary navigation">
             {(
               [
-                ["lands", "Parcels"],
-                ["transfers", "Transfers"],
-                ["register", "Register"],
-                ["verify", "Verify"],
-                ["admin", "Registrar"],
-              ] as [Tab, string][]
+                ["home", "Home"],
+                ["features", "Features"],
+                ["workflow", "Transfers"],
+                ["network", "Network"],
+                ["workspace", "Registry DApp"],
+              ] as [NavSection, string][]
             ).map(([key, label]) => (
               <button
                 key={key}
-                className={`tab ${tab === key ? "active" : ""}`}
-                onClick={() => setTab(key)}
+                className={`nav-pill-btn ${activeNav === key ? "active" : ""}`}
+                onClick={() =>
+                  key === "workspace" ? scrollToWorkspace() : scrollToSection(key)
+                }
               >
+                {activeNav === key && <span className="nav-dot" />}
                 {label}
-                {key === "register" && !isRegistrar && <span className="lock"> 🔒</span>}
               </button>
             ))}
-            <button className="btn ghost refresh" onClick={() => loadData()} disabled={busy}>
-              ↻ Refresh
-            </button>
           </nav>
 
-          {tab === "lands" && (
-            <>
-              <section className="panel">
-                <h2>All parcels</h2>
-                {lands.length === 0 ? (
-                  <p className="muted">No parcels registered yet.</p>
-                ) : (
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>Survey</th>
-                          <th>Location</th>
-                          <th>Area</th>
-                          <th>Owner</th>
-                          <th>Status</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {lands.map((land) => (
-                          <tr
-                            key={land.id}
-                            className={selectedId === land.id ? "selected" : ""}
-                          >
-                            <td>{land.id}</td>
-                            <td className="mono">{land.surveyNumber}</td>
-                            <td>{land.location}</td>
-                            <td>{land.area.toString()}</td>
-                            <td className="mono" title={land.owner}>
-                              {shortAddress(land.owner)}
-                              {land.owner.toLowerCase() === account.toLowerCase() && (
-                                <span className="you">you</span>
-                              )}
-                            </td>
-                            <td>
-                              <span className={STATUS_CLASS[land.status]}>
-                                {LAND_STATUS[land.status]}
-                              </span>
-                            </td>
-                            <td>
-                              <button
-                                className="btn tiny"
-                                onClick={() =>
-                                  setSelectedId(selectedId === land.id ? null : land.id)
-                                }
-                              >
-                                {selectedId === land.id ? "Close" : "Manage"}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+          <div className="nav-actions">
+            <span className={`chain-pill ${wrongChain ? "bad" : "ok"}`}>
+              <span className="status-dot" />
+              chain {chainId ?? DEPLOYMENT.chainId}
+            </span>
+            {account ? (
+              <button
+                className="wallet-btn"
+                title={account}
+                onClick={() => scrollToWorkspace("lands")}
+              >
+                {shortAddress(account)}
+                {isRegistrar ? " · registrar" : ""}
+              </button>
+            ) : (
+              <button className="wallet-btn" onClick={connect} disabled={busy}>
+                {busy ? "Connecting…" : "Connect Wallet"}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <HeroSection
+        account={account}
+        busy={busy}
+        isConfigured={isConfigured()}
+        parcelCount={lands.length}
+        pendingTransfers={activeTransfers.length}
+        disputedCount={disputedLands.length}
+        onConnect={connect}
+        onOpenRegistry={() => scrollToWorkspace("lands")}
+        onOpenVerify={() => scrollToWorkspace("verify")}
+      />
+
+      <section id="workspace" ref={workspaceRef} className="workspace-section">
+        <div className="container">
+          {!isConfigured() && (
+            <div className="banner warn">
+              No contract address found. Run <code>npm run network:up</code> or deploy
+              with <code>npm run deploy:local</code>, then reload.
+            </div>
+          )}
+
+          {notice && (
+            <div className={`notice ${notice.kind}`} onClick={() => setNotice(null)}>
+              {notice.text}
+            </div>
+          )}
+
+          {!account ? (
+            <section className="connect-panel">
+              <h2>Registry Workspace</h2>
+              <p>
+                Connect MetaMask to the private Clique PoA network to register parcels,
+                approve multi-party transfers, manage disputes, and verify titles on-chain.
+              </p>
+              <button
+                className="btn primary"
+                onClick={connect}
+                disabled={busy || !isConfigured()}
+              >
+                {busy ? "Connecting…" : "Connect Wallet"}
+              </button>
+              <p className="muted small" style={{ marginTop: "14px", marginBottom: 0 }}>
+                RPC {DEPLOYMENT.rpcUrl || "not configured"} · Chain ID {DEPLOYMENT.chainId}
+              </p>
+            </section>
+          ) : wrongChain ? (
+            <section className="connect-panel">
+              <h2>Wrong network</h2>
+              <p>
+                Your wallet is on chain {chainId}. This registry lives on chain{" "}
+                {DEPLOYMENT.chainId}.
+              </p>
+              <button className="btn primary" onClick={handleSwitch} disabled={busy}>
+                Switch to chain {DEPLOYMENT.chainId}
+              </button>
+            </section>
+          ) : (
+            <main>
+              <div className="section-head" style={{ marginBottom: "18px" }}>
+                <div>
+                  <div className="section-kicker">Live On-Chain Workspace</div>
+                  <h2 className="section-title">Land Registry Console</h2>
+                </div>
+              </div>
+
+              <section className="summary">
+                <div className="stat">
+                  <span className="stat-value">{lands.length}</span>
+                  <span className="stat-label">Registered parcels</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-value">{activeTransfers.length}</span>
+                  <span className="stat-label">Pending transfers</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-value">{myLands.length}</span>
+                  <span className="stat-label">Parcels you own</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-value small-value">
+                    {admin ? shortAddress(admin) : "—"}
+                  </span>
+                  <span className="stat-label">Admin</span>
+                </div>
               </section>
 
-              {selectedLand && registry && (
-                <LandDetail
-                  land={selectedLand}
+              <nav className="tabs">
+                {(
+                  [
+                    ["lands", "Parcels"],
+                    ["transfers", "Transfers"],
+                    ["register", "Register"],
+                    ["verify", "Verify"],
+                    ["admin", "Registrar"],
+                  ] as [Tab, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    className={`tab ${tab === key ? "active" : ""}`}
+                    onClick={() => setTab(key)}
+                  >
+                    {label}
+                    {key === "register" && !isRegistrar && <span className="lock"> 🔒</span>}
+                  </button>
+                ))}
+                <button className="btn ghost refresh" onClick={() => loadData()} disabled={busy}>
+                  ↻ Refresh
+                </button>
+              </nav>
+
+              {tab === "lands" && (
+                <>
+                  <section className="panel">
+                    <h2>All parcels</h2>
+                    {lands.length === 0 ? (
+                      <p className="muted">No parcels registered yet.</p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>#</th>
+                              <th>Survey</th>
+                              <th>Location</th>
+                              <th>Area</th>
+                              <th>Owner</th>
+                              <th>Status</th>
+                              <th />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {lands.map((land) => (
+                              <tr
+                                key={land.id}
+                                className={selectedId === land.id ? "selected" : ""}
+                              >
+                                <td>{land.id}</td>
+                                <td className="mono">{land.surveyNumber}</td>
+                                <td>{land.location}</td>
+                                <td>{land.area.toString()}</td>
+                                <td className="mono" title={land.owner}>
+                                  {shortAddress(land.owner)}
+                                  {land.owner.toLowerCase() === account.toLowerCase() && (
+                                    <span className="you">you</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <span className={STATUS_CLASS[land.status]}>
+                                    {LAND_STATUS[land.status]}
+                                  </span>
+                                </td>
+                                <td>
+                                  <button
+                                    className="btn tiny"
+                                    onClick={() =>
+                                      setSelectedId(selectedId === land.id ? null : land.id)
+                                    }
+                                  >
+                                    {selectedId === land.id ? "Close" : "Manage"}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+
+                  {selectedLand && registry && (
+                    <LandDetail
+                      land={selectedLand}
+                      registry={registry}
+                      account={account}
+                      isRegistrar={isRegistrar}
+                      history={history}
+                      run={run}
+                      busy={busy}
+                    />
+                  )}
+                </>
+              )}
+
+              {tab === "transfers" && (
+                <section className="panel">
+                  <h2>Transfer requests</h2>
+                  {transfers.length === 0 ? (
+                    <p className="muted">No transfer requests yet.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>Parcel</th>
+                            <th>Seller</th>
+                            <th>Buyer</th>
+                            <th>Price</th>
+                            <th>Buyer ✓</th>
+                            <th>Registrar ✓</th>
+                            <th>State</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {transfers.map((transfer) => {
+                            const active = isActive(transfer);
+                            const isBuyer =
+                              transfer.buyer.toLowerCase() === account.toLowerCase();
+                            const isSeller =
+                              transfer.seller.toLowerCase() === account.toLowerCase();
+                            const canBuyer = active && isBuyer && !transfer.buyerApproved;
+                            const canRegistrar =
+                              active &&
+                              isRegistrar &&
+                              transfer.buyerApproved &&
+                              !transfer.registrarApproved;
+                            const canCancel = active && (isSeller || isRegistrar);
+                            return (
+                              <tr key={transfer.id}>
+                                <td>{transfer.id}</td>
+                                <td>#{transfer.landId}</td>
+                                <td className="mono" title={transfer.seller}>
+                                  {shortAddress(transfer.seller)}
+                                </td>
+                                <td className="mono" title={transfer.buyer}>
+                                  {shortAddress(transfer.buyer)}
+                                </td>
+                                <td>{formatEther(transfer.price)} ETH</td>
+                                <td>{transfer.buyerApproved ? "✓" : "—"}</td>
+                                <td>{transfer.registrarApproved ? "✓" : "—"}</td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      transfer.completed
+                                        ? "ok"
+                                        : transfer.cancelled
+                                        ? "muted-badge"
+                                        : "warn"
+                                    }`}
+                                  >
+                                    {transferState(transfer)}
+                                  </span>
+                                </td>
+                                <td className="actions">
+                                  {canBuyer && (
+                                    <button
+                                      className="btn tiny primary"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run("Approve as buyer", () =>
+                                          registry!.approveTransferAsBuyer(transfer.id)
+                                        )
+                                      }
+                                    >
+                                      Approve (buyer)
+                                    </button>
+                                  )}
+                                  {canRegistrar && (
+                                    <button
+                                      className="btn tiny primary"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run("Approve as registrar", () =>
+                                          registry!.approveTransferAsRegistrar(transfer.id)
+                                        )
+                                      }
+                                    >
+                                      Approve (registrar)
+                                    </button>
+                                  )}
+                                  {canCancel && (
+                                    <button
+                                      className="btn tiny danger"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run("Cancel transfer", () =>
+                                          registry!.cancelTransfer(transfer.id)
+                                        )
+                                      }
+                                    >
+                                      Cancel
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {tab === "register" && registry && (
+                <RegisterPanel
                   registry={registry}
                   account={account}
                   isRegistrar={isRegistrar}
-                  history={history}
                   run={run}
                   busy={busy}
                 />
               )}
-            </>
-          )}
 
-          {tab === "transfers" && (
-            <section className="panel">
-              <h2>Transfer requests</h2>
-              {transfers.length === 0 ? (
-                <p className="muted">No transfer requests yet.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Parcel</th>
-                        <th>Seller</th>
-                        <th>Buyer</th>
-                        <th>Price</th>
-                        <th>Buyer ✓</th>
-                        <th>Registrar ✓</th>
-                        <th>State</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transfers.map((transfer) => {
-                        const active = isActive(transfer);
-                        const isBuyer =
-                          transfer.buyer.toLowerCase() === account.toLowerCase();
-                        const isSeller =
-                          transfer.seller.toLowerCase() === account.toLowerCase();
-                        const canBuyer = active && isBuyer && !transfer.buyerApproved;
-                        const canRegistrar =
-                          active && isRegistrar && transfer.buyerApproved && !transfer.registrarApproved;
-                        const canCancel = active && (isSeller || isRegistrar);
-                        return (
-                          <tr key={transfer.id}>
-                            <td>{transfer.id}</td>
-                            <td>#{transfer.landId}</td>
-                            <td className="mono" title={transfer.seller}>
-                              {shortAddress(transfer.seller)}
-                            </td>
-                            <td className="mono" title={transfer.buyer}>
-                              {shortAddress(transfer.buyer)}
-                            </td>
-                            <td>{formatEther(transfer.price)} ETH</td>
-                            <td>{transfer.buyerApproved ? "✓" : "—"}</td>
-                            <td>{transfer.registrarApproved ? "✓" : "—"}</td>
-                            <td>
-                              <span
-                                className={`badge ${
-                                  transfer.completed
-                                    ? "ok"
-                                    : transfer.cancelled
-                                    ? "muted-badge"
-                                    : "warn"
-                                }`}
-                              >
-                                {transferState(transfer)}
-                              </span>
-                            </td>
-                            <td className="actions">
-                              {canBuyer && (
-                                <button
-                                  className="btn tiny primary"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    run("Approve as buyer", () =>
-                                      registry!.approveTransferAsBuyer(transfer.id)
-                                    )
-                                  }
-                                >
-                                  Approve (buyer)
-                                </button>
-                              )}
-                              {canRegistrar && (
-                                <button
-                                  className="btn tiny primary"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    run("Approve as registrar", () =>
-                                      registry!.approveTransferAsRegistrar(transfer.id)
-                                    )
-                                  }
-                                >
-                                  Approve (registrar)
-                                </button>
-                              )}
-                              {canCancel && (
-                                <button
-                                  className="btn tiny danger"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    run("Cancel transfer", () =>
-                                      registry!.cancelTransfer(transfer.id)
-                                    )
-                                  }
-                                >
-                                  Cancel
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+              {tab === "verify" && registry && (
+                <VerifyPanel registry={registry} account={account} />
               )}
-            </section>
-          )}
 
-          {tab === "register" && registry && (
-            <RegisterPanel
-              registry={registry}
-              account={account}
-              isRegistrar={isRegistrar}
-              run={run}
-              busy={busy}
-            />
-          )}
-
-          {tab === "verify" && registry && (
-            <VerifyPanel registry={registry} account={account} />
-          )}
-
-          {tab === "admin" && registry && (
-            <section className="panel">
-              <h2>Registrar controls</h2>
-              <p className="muted">
-                Admin: <span className="mono">{admin || "—"}</span>
-                {admin.toLowerCase() === account.toLowerCase() && (
-                  <span className="you">you</span>
-                )}
-              </p>
-              {admin.toLowerCase() === account.toLowerCase() ? (
-                <RegistrarForm registry={registry} run={run} busy={busy} />
-              ) : (
-                <p className="muted">
-                  Only the contract admin can add or remove registrars.
-                </p>
+              {tab === "admin" && registry && (
+                <section className="panel">
+                  <h2>Registrar controls</h2>
+                  <p className="muted">
+                    Admin: <span className="mono">{admin || "—"}</span>
+                    {admin.toLowerCase() === account.toLowerCase() && (
+                      <span className="you">you</span>
+                    )}
+                  </p>
+                  {admin.toLowerCase() === account.toLowerCase() ? (
+                    <RegistrarForm registry={registry} run={run} busy={busy} />
+                  ) : (
+                    <p className="muted">
+                      Only the contract admin can add or remove registrars.
+                    </p>
+                  )}
+                </section>
               )}
-            </section>
+            </main>
           )}
-        </main>
-      )}
+        </div>
+      </section>
+
+      <ReadmeOverviewSections />
 
       <footer className="footer">
-        <span>LandRegistry.sol · Solidity 0.8.24</span>
-        <span className="mono">{isConfigured() ? shortAddress(DEPLOYMENT.address) : "not deployed"}</span>
+        <div className="container footer-inner">
+          <span>TerraLedger · LandRegistry.sol · Solidity 0.8.24</span>
+          <span className="mono">
+            {isConfigured() ? shortAddress(DEPLOYMENT.address) : "contract not deployed"}
+          </span>
+        </div>
       </footer>
     </div>
   );
