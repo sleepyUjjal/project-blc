@@ -1,0 +1,39 @@
+{
+  "name": "land-registry-dapp",
+  "version": "1.0.0",
+  "description": "A decentralized land registry built on a private multi-node Ethereum network",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "deploy:private": "hardhat run scripts/deploy.ts --network private",
+    "seed:local": "hardhat run scripts/seed.ts --network localhost",
+    "seed:private": "hardhat run scripts/seed.ts --network private",
+    "export:frontend": "hardhat run scripts/export-frontend.ts",
+    "network:generate": "node scripts/network/generate-network.mjs",
+    "network:up": "bash scripts/network/bootstrap.sh",
+    "network:status": "bash scripts/network/status.sh",
+    "network:down": "bash scripts/network/teardown.sh",
+    "frontend": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build"
+  },
+  "keywords": [
+    "blockchain",
+    "ethereum",
+    "solidity",
+    "land-registry",
+    "dapp",
+    "clique",
+    "multipass"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "ethers": "^6.13.4",
+    "hardhat": "^2.22.17",
+    "ts-node": "^10.9.2",
+    "typescript": "5.6.3"
+  }
+}

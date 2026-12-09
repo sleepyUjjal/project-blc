@@ -1,0 +1,13 @@
+node_modules
+.env
+cache
+artifacts
+coverage
+coverage.json
+typechain-types
+frontend/node_modules
+frontend/dist
+network/build
+network/bin
+.DS_Store
+*.log
